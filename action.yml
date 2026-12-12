@@ -69,8 +69,8 @@ runs:
     - name: Run remote command
       shell: bash
       env:
-        CF_ACCESS_CLIENT_ID: ${{ inputs.service-token-id }}
-        CF_ACCESS_CLIENT_SECRET: ${{ inputs.service-token-secret }}
+        TUNNEL_SERVICE_TOKEN_ID: ${{ inputs.service-token-id }}
+        TUNNEL_SERVICE_TOKEN_SECRET: ${{ inputs.service-token-secret }}
         SSH_HOST: ${{ inputs.host }}
         SSH_USER: ${{ inputs.username }}
         SSH_COMMAND: ${{ inputs.command }}
@@ -79,8 +79,18 @@ runs:
       run: |
         set -euo pipefail
 
+        if [[ ! "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]; then
+          echo "::error::The host input must be the published SSH hostname without a scheme, port, or path."
+          exit 1
+        fi
+
+        if [[ -z "$TUNNEL_SERVICE_TOKEN_ID" || -z "$TUNNEL_SERVICE_TOKEN_SECRET" ]]; then
+          echo "::error::Set both service-token-id and service-token-secret to the Cloudflare Access service token credentials."
+          exit 1
+        fi
+
         ssh_options=(
-          -o 'ProxyCommand=cloudflared access ssh --hostname %h --id "$CF_ACCESS_CLIENT_ID" --secret "$CF_ACCESS_CLIENT_SECRET"'
+          -o 'ProxyCommand=cloudflared access ssh --hostname %h'
           -o "ConnectTimeout=${SSH_CONNECT_TIMEOUT}"
           -o IdentitiesOnly=yes
           -o BatchMode=yes
